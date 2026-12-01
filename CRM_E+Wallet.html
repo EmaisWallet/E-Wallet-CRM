@@ -229,6 +229,23 @@ a{color:var(--blue)}
 .kcard.late{box-shadow:inset 3px 0 0 var(--red),var(--shadow-xs)}
 .kcard.provasocial{box-shadow:inset 3px 0 0 #7c3aed,var(--shadow-xs)}
 .kcard.newdecisor{box-shadow:inset 3px 0 0 #10b981,var(--shadow-xs)}
+/* Hora de ligar: 3+ contatos por escrito sem resposta e sem ligação depois deles */
+.kcard.callme{border-color:#f59e0b;background:linear-gradient(135deg,rgba(245,158,11,.13),var(--surface) 60%);animation:callglow 2.2s ease-in-out infinite}
+@keyframes callglow{0%,100%{box-shadow:0 0 0 1px rgba(245,158,11,.35),0 0 6px rgba(245,158,11,.25)}50%{box-shadow:0 0 0 2px rgba(245,158,11,.75),0 0 18px rgba(245,158,11,.55)}}
+.kcard.callme.late{box-shadow:inset 3px 0 0 var(--red),0 0 0 2px rgba(245,158,11,.6)}
+.chip.call{background:#f59e0b;color:#1f1300}
+.chip.call a{color:inherit;text-decoration:none}
+.kcard-call{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--amber-text)}
+.kcard-call a{color:inherit}
+.call-banner{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:var(--radius);border:1px solid #f59e0b;background:linear-gradient(135deg,rgba(245,158,11,.18),rgba(245,158,11,.05));animation:callglow 2.2s ease-in-out infinite}
+.call-banner .ico{color:#d97706;margin-top:2px}
+.call-banner-lbl{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--amber-text)}
+.call-banner-txt{font-size:13px;margin-top:2px}
+.call-banner-tel{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.call-banner-tel a{text-decoration:none}
+.reg-row{display:flex;gap:8px}
+.reg-row .btn{flex:1}
+@media (prefers-reduced-motion:reduce){.kcard.callme,.call-banner{animation:none;box-shadow:0 0 0 2px rgba(245,158,11,.7)}}
 .kcard-top{display:flex;align-items:flex-start;gap:6px}
 .kcard-emp{flex:1;min-width:0;font-size:13.5px;font-weight:700;letter-spacing:-.01em;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kcard-state{color:var(--text-3);display:inline-flex;margin-top:1px}
@@ -690,10 +707,15 @@ a{color:var(--blue)}
         <div class="move-row"><span>Etapa</span><select id="d-move" onchange="moveFromDrawer(this.value)"></select><select id="d-meet" onchange="setMeet(this.value)" hidden></select></div>
       </div>
 
+      <div class="d-block" id="d-call" style="display:none"></div>
+
       <div class="d-block" id="d-suggest"></div>
 
       <div class="d-block">
-        <button class="btn primary block" type="button" id="reg-toggle" onclick="toggleRegister()"><svg class="ico" data-i="checkCircle"></svg>Registrar contato feito</button>
+        <div class="reg-row" id="reg-toggle">
+          <button class="btn primary" type="button" onclick="toggleRegister()"><svg class="ico" data-i="checkCircle"></svg>Registrar contato feito</button>
+          <button class="btn" type="button" onclick="registerCall()" title="Abre o registro já com o meio Ligação"><svg class="ico" data-i="phone"></svg>Registrar ligação</button>
+        </div>
         <div class="reg-box" id="reg-box" style="display:none">
           <div class="cl-form">
             <label class="field">Data<input type="date" id="cl-date" onchange="updateContactPreview()"></label>
@@ -1036,6 +1058,33 @@ function leadContacts(leadId){
 // Nº de "toques" pra cadência = dias distintos com contato (3 pessoas no mesmo dia = 1 toque).
 const touchCount=list=>new Set(list.map(contactDay)).size;
 
+// ── HORA DE LIGAR ──────────────────────────────────────────────────────────
+// A partir do 3º contato por escrito (e-mail, WhatsApp ou LinkedIn) sem resposta, o card
+// brilha pedindo uma ligação para o escritório da empresa. Conta só os contatos feitos
+// depois da última ligação: registrou a ligação, o brilho some; se vierem mais 3 por
+// escrito sem resposta, ele volta.
+const WRITTEN_CHANNELS=["Email","WhatsApp","LinkedIn"];
+const CALL_AFTER=3;
+const CALL_STATUSES=["email-preparado","reengajamento","aguardando","follow-up","nao-entregue"];
+function telHref(t){const d=String(t||"").replace(/[^\d+]/g,"");return d?"tel:"+d:"";}
+function companyPhones(l){
+  const out=[];
+  const add=(tel,lbl)=>{if(hasVal(tel)&&!out.some(x=>x.tel===tel))out.push({tel,lbl});};
+  add(l.tel_empresa,"Escritório");
+  (CONTACTS[l.id]||[]).forEach(c=>add(c.tel_empresa,"Escritório"));
+  return out;
+}
+function callInfo(l){
+  if(!CALL_STATUSES.includes(l.status))return null;
+  const rows=leadContacts(l.id);
+  if(rows.some(c=>["respondeu","reuniao-agendada","sem-interesse"].includes(c.resultado)))return null;
+  const lastCall=rows.map(c=>c.channel).lastIndexOf("Ligação");
+  const written=rows.slice(lastCall+1).filter(c=>WRITTEN_CHANNELS.includes(c.channel));
+  const n=touchCount(written);
+  if(n<CALL_AFTER)return null;
+  return{n,calledBefore:lastCall>=0,phones:companyPhones(l)};
+}
+
 // ── PESSOAS DO LEAD (até 3, todas principais) ──────────────────────────────
 // #1 mora nas colunas do próprio lead; #2 e #3 em lead_contacts.
 const MAX_PEOPLE=3;
@@ -1230,6 +1279,7 @@ function leadInsight(l){
   else if(lastMeetingIdx<0&&(last.result==="reuniao-agendada"||l.status==="agendamento")){action="Confirmar a reunião um dia antes e enviar o convite com a pauta.";etapa="outro";}
   else if(last.result==="respondeu"){action=`Responder ${joinNames(last.names)} e propor um horário de reunião.`;etapa="follow-up";}
   else if(last.result==="sem-interesse"){action="Registrar o motivo e mover para Perdido, ou tentar outra pessoa da empresa.";etapa="outro";}
+  else if(callInfo(l)){const ci=callInfo(l);action=`Ligar para o escritório da ${l.empresa}${ci.phones.length?` (${ci.phones[0].tel})`:" — buscar o telefone no site ou no Google"}: já foram ${ci.n} contatos por escrito sem resposta.`;}
   else if(lastMeetingIdx>=0){action=afterMeeting.length?`Novo follow-up pós-reunião${otherCh?` — tente pelo ${otherCh}`:""}.`:"Enviar o resumo da reunião e o próximo passo combinado.";etapa="pos-reuniao";}
   else if(noReplyStreak>=3&&people.length<MAX_PEOPLE){action="Sem resposta há várias tentativas: adicionar outra pessoa da empresa e abordá-la.";}
   else if(noReplyStreak>=3&&otherCh){action=`Mudar de canal: tentar pelo ${otherCh}.`;}
@@ -1238,6 +1288,7 @@ function leadInsight(l){
   if(l.status==="agendamento"&&lastMeetingIdx<0)etapa="agendar";
   else if(l.status==="proposta")etapa="proposta";
   else if(["reengajamento","pausado"].includes(l.status))etapa="reengajar";
+  if(callInfo(l))etapa="ligacao";
   return{score:s,hot:s>=70,action,why:why.join(" · "),etapa};
 }
 
@@ -1288,7 +1339,8 @@ function filtered(){
     if(!ownerMatch(l))return false;
     if(cStatus==="urgente"&&!(isHoje(l)&&isUrg(l)))return false;
     else if(cStatus==="sem-acao"&&!hasNoAction(l))return false;
-    else if(!["todos","urgente","sem-acao"].includes(cStatus)&&SC[l.status]?.stage!==stageKey(cStatus))return false;
+    else if(cStatus==="ligar"&&!callInfo(l))return false;
+    else if(!["todos","urgente","sem-acao","ligar"].includes(cStatus)&&SC[l.status]?.stage!==stageKey(cStatus))return false;
     if(pq.status){
       const lbl=stLabel(l.status).toLowerCase();
       if(l.status.toLowerCase()!==pq.status&&!lbl.includes(pq.status))return false;
@@ -1315,6 +1367,7 @@ function renderStats(){
   const k=(key,n,lbl,cls="")=>`<div class="kpi ${cls}${on(key)?" active":""}" onclick="kpiFilter('${key}')"><b>${n}</b><span>${lbl}</span></div>`;
   document.getElementById("kpis").innerHTML=
     k("urgente",myUrg,"urgentes hoje",myUrg?"warn":"")+
+    k("ligar",mine.filter(callInfo).length,"para ligar")+
     ["aguardando","reuniao","proposta","pausado","fechado","perdido"].map(id=>k(id,inStage(id),stageById(id).lbl.toLowerCase())).join("");
   const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
   set("nav-urgent-cnt",urg);
@@ -1341,7 +1394,7 @@ function renderFilterBar(){
   sel.value=cOwner;
   const chips=[];
   if(cSeg!=="todos")chips.push(["seg",`Segmento: ${cSeg}`]);
-  if(cStatus!=="todos")chips.push(["status",cStatus==="urgente"?"Urgentes hoje":cStatus==="sem-acao"?"Sem próxima ação":`Etapa: ${stageById(stageKey(cStatus))?.lbl||cStatus}`]);
+  if(cStatus!=="todos")chips.push(["status",cStatus==="urgente"?"Urgentes hoje":cStatus==="sem-acao"?"Sem próxima ação":cStatus==="ligar"?"Para ligar":`Etapa: ${stageById(stageKey(cStatus))?.lbl||cStatus}`]);
   if(q)chips.push(["q",`Busca: ${q}`]);
   document.getElementById("active-filters").innerHTML=chips.map(([k,t])=>`<span class="chip gold">${escH(t)}<button type="button" onclick="dropFilter('${k}')" aria-label="Remover filtro">${ic("x","sm")}</button></span>`).join("")+
     (chips.length>1?`<button class="btn ghost sm" type="button" onclick="clearFilters()">Limpar</button>`:"");
@@ -1362,7 +1415,10 @@ function cardHtml(l){
   const tagCls={"reengajamento":"","agendamento":"today","reuniao":"ok"}[l.status]??"late";
   const meet=SC[l.status]?.stage==="reuniao";
   const alertSt=SC[l.status]?.tag?`<span class="chip ${tagCls}${meet?" meet-toggle":""}"${meet?` title="Clique para marcar como ${l.status==="reuniao"?"Agendando":"Marcada"}" onclick="event.stopPropagation();toggleMeet(${l.id})"`:""}>${escH(SC[l.status].tag)}</span>`:"";
-  const cls=["kcard",isOverdue(l)&&isUrg(l)?"late":hasProvaSocial(l)?"provasocial":hasNewDecisor(l)?"newdecisor":""].join(" ");
+  const call=callInfo(l);
+  const cls=["kcard",isOverdue(l)&&isUrg(l)?"late":hasProvaSocial(l)?"provasocial":hasNewDecisor(l)?"newdecisor":"",call?"callme":""].join(" ");
+  const callTip=call?`${call.n} contatos por escrito sem resposta — ligar para o escritório${call.phones.length?": "+call.phones.map(p=>p.tel).join(" / "):" (telefone ainda não cadastrado)"}`:"";
+  const callLine=call?`<div class="kcard-call" title="${escH(callTip)}">${ic("phone","sm")}${call.phones.length?`<a href="${escH(telHref(call.phones[0].tel))}" onclick="event.stopPropagation()">Ligar: ${escH(call.phones[0].tel)}</a>`:"Ligar para o escritório"}</div>`:"";
   const names=people.length?`<b>${escH(people[0].nome||people[0].email)}</b>${people.length>1?` +${people.length-1}`:""}`:`<span class="muted">Sem pessoa definida</span>`;
   const owner=l.owner_user_id?`<span class="kcard-owner" title="Responsável: ${escH(teamName(l.owner_user_id))}">${escH(initials(teamName(l.owner_user_id)))}</span>`:"";
   return`<div class="${cls}" draggable="true" data-id="${l.id}" onclick="openDrawer(${l.id})" ondragstart="dragStart(event,${l.id})" ondragend="dragEnd(event)">
@@ -1375,8 +1431,8 @@ function cardHtml(l){
       ${people.length?`<div class="av-stack">${people.map(p=>avatarHtml(p.nome||p.email)).join("")}</div>`:""}
       <div class="kcard-names">${names}</div>
     </div>
-    ${hasVal(l.pd)?`<div class="kcard-action" title="${escH(l.pd)}">${escH(l.pd)}</div>`:""}
-    <div class="kcard-foot">${alertSt}${dueChip(l)}${hasVal(l.valor)&&+l.valor?`<span class="chip gold">${brlShort(l.valor)}</span>`:""}<span class="spacer"></span>${hasNewDecisor(l)?`<span class="chip ok" title="Decisor novo via pesquisa">Novo</span>`:""}${owner}</div>
+    ${callLine||(hasVal(l.pd)?`<div class="kcard-action" title="${escH(l.pd)}">${escH(l.pd)}</div>`:"")}
+    <div class="kcard-foot">${call?`<span class="chip call" title="${escH(callTip)}">${ic("phone","sm")}Ligar</span>`:""}${alertSt}${dueChip(l)}${hasVal(l.valor)&&+l.valor?`<span class="chip gold">${brlShort(l.valor)}</span>`:""}<span class="spacer"></span>${hasNewDecisor(l)?`<span class="chip ok" title="Decisor novo via pesquisa">Novo</span>`:""}${owner}</div>
   </div>`;
 }
 function renderKanban(){
@@ -1577,6 +1633,7 @@ function renderDrawerLive(l){
   renderContactLog(l);
   renderHistory(l);
   renderSuggestion(l);
+  renderCallBanner(l);
   document.getElementById("d-contact-grid").innerHTML=[["Canal principal",l.canal||"—"],["Primeiro contato",fmt(l.pc)]]
     .map(([k,v])=>`<div class="d-field"><span class="fl">${escH(k)}</span><span class="fv">${escH(v)}</span></div>`).join("");
   document.getElementById("d-notes").innerHTML=notesHtml(buildNotes(l));
@@ -1585,6 +1642,26 @@ function renderDrawerLive(l){
   document.getElementById("d-obs").textContent=obs;
   document.getElementById("tab-cnt-people").textContent=leadPeople(l).length;
   document.getElementById("tab-cnt-log").textContent=leadContacts(l.id).length;
+}
+function renderCallBanner(l){
+  const el=document.getElementById("d-call");if(!el)return;
+  const ci=callInfo(l);
+  if(!ci){el.style.display="none";el.innerHTML="";return;}
+  el.style.display="block";
+  const phones=ci.phones.length?ci.phones:[];
+  const people=leadPeople(l).filter(p=>hasVal(p.tel)).map(p=>({tel:p.tel,lbl:"Celular de "+(firstName(p.nome)||"contato")}));
+  const all=[...phones,...people];
+  el.innerHTML=`<div class="call-banner">${ic("phone")}
+    <div style="flex:1"><div class="call-banner-lbl">Hora de ligar</div>
+    <div class="call-banner-txt">Já foram ${ci.n} contatos por escrito ${ci.calledBefore?"desde a última ligação ":""}sem resposta. Ligue para o escritório da ${escH(l.empresa)} e peça para falar com ${escH(firstName(leadPeople(l)[0]?.nome)||"a pessoa responsável")}.${phones.length?"":" O telefone do escritório ainda não está cadastrado: busque no site ou no Google e salve em Editar."}</div>
+    <div class="call-banner-tel">${all.map(p=>`<a class="chip call" href="${escH(telHref(p.tel))}">${ic("phone","sm")}${escH(p.lbl)}: ${escH(p.tel)}</a>`).join("")}
+      <button class="btn sm" type="button" onclick="registerCall()">${ic("checkCircle","sm")}Registrar ligação</button></div></div></div>`;
+}
+function registerCall(){
+  document.getElementById("cl-channel").value="Ligação";
+  document.getElementById("cl-date").value=today();
+  toggleRegister(true);
+  document.getElementById("reg-box").scrollIntoView({behavior:"smooth",block:"center"});
 }
 function renderSuggestion(l){
   const s=leadInsight(l);
@@ -1866,7 +1943,7 @@ async function openProfile(){
 }
 
 // ── MODELOS DE MENSAGEM ───────────────────────────────────────────────────
-const TPL_ETAPAS={"primeiro-contato":"Primeiro contato","follow-up":"Follow-up","agendar":"Reunião","proposta":"Proposta","reengajar":"Pausado","outro":"Outro"};
+const TPL_ETAPAS={"primeiro-contato":"Primeiro contato","follow-up":"Follow-up","ligacao":"Ligação","agendar":"Reunião","proposta":"Proposta","reengajar":"Pausado","outro":"Outro"};
 // Modelos padrão: usados enquanto a tabela msg_templates não existe ou está vazia.
 const DEFAULT_TEMPLATES=[
   // Primeiro contato
@@ -1877,6 +1954,7 @@ const DEFAULT_TEMPLATES=[
   {id:"d4",etapa:"follow-up",canal:"Email",titulo:"E-mail",corpo:"Olá {nome},\n\nRetomando meu contato anterior: a E+ Wallet ajuda empresas como a {empresa} a organizar premiações e incentivos em uma carteira digital, com controle total para o RH e o comercial.\n\nTem 15 minutos nos próximos dias para eu te mostrar como funciona? Se o assunto não for com você, pode me indicar a pessoa certa?\n\n{assinatura}"},
   {id:"d6",etapa:"follow-up",canal:"LinkedIn",titulo:"LinkedIn",corpo:"Olá {nome}, retomando minha mensagem sobre a E+ Wallet. Ajudamos empresas como a {empresa} a organizar premiações e incentivos numa carteira digital. Faz sentido conversarmos 15 minutos esta semana? Se não for com você, pode me indicar a pessoa certa?"},
   {id:"d5",etapa:"follow-up",canal:"WhatsApp",titulo:"WhatsApp",corpo:"Oi {nome}, passando para retomar minha mensagem sobre a E+ Wallet. Faz sentido conversarmos esta semana? Se não for com você, pode me indicar a pessoa certa na {empresa}?"},
+  {id:"d18",etapa:"ligacao",canal:"Ligação",titulo:"Roteiro de ligação para o escritório",corpo:"Bom dia! Aqui é {meu_nome}, da E+ Wallet. Eu poderia falar com {nome}, {cargo}?\n\n[Se a pessoa atender]\n{nome}, tudo bem? Te mandei algumas mensagens sobre premiação e incentivo para equipes na {empresa}. Liguei porque acho que vale 15 minutos de conversa: a E+ Wallet centraliza as premiações numa carteira digital, com controle e relatório para o RH e o comercial. Qual o melhor dia para eu te mostrar?\n\n[Se não estiver ou não puder atender]\nSem problemas! Qual o melhor horário para encontrá-lo(a)? E qual o e-mail ou WhatsApp correto dele(a)? Se não for com {nome}, quem cuida de premiação e incentivo da equipe aí?"},
   // Agendar reunião
   {id:"d7",etapa:"agendar",canal:"Email",titulo:"Convite de reunião - E-mail",corpo:"Olá {nome},\n\nConforme combinamos, segue o convite para nossa conversa sobre a E+ Wallet na {empresa}.\n\nPauta (15 min):\n- Como funcionam hoje as premiações e incentivos\n- Como a carteira digital E+ Wallet centraliza isso\n- Próximos passos\n\nAté lá!\n{assinatura}"},
   {id:"d8",etapa:"agendar",canal:"WhatsApp",titulo:"Convite de reunião - WhatsApp",corpo:"Oi {nome}! Que bom que faz sentido conversarmos. Tenho estes horários livres: [opção 1] ou [opção 2]. Qual fica melhor para você? Te mando o convite com o link."},
