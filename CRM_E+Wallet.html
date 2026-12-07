@@ -292,6 +292,27 @@ a{color:var(--blue)}
 .today-action{flex:1;font-size:12px;color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .today-empty{padding:24px;text-align:center;color:var(--text-3);background:var(--surface);border:1px dashed var(--border-strong);border-radius:var(--radius)}
 
+.sug-head{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:14px;padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}
+.sug-head .txt{flex:1;min-width:240px;font-size:12.5px;color:var(--text-2);line-height:1.5}
+.sug-head .txt b{color:var(--text)}
+.sug-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.sug-card{display:flex;flex-direction:column;gap:7px;padding:12px 13px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);box-shadow:inset 3px 0 0 var(--sw,transparent)}
+.sug-card.done{opacity:.62}
+.sug-top{display:flex;align-items:flex-start;gap:8px}
+.sug-top .nm{flex:1;font-weight:700;font-size:13.5px;line-height:1.3}
+.sug-top .nm small{display:block;font-weight:500;font-size:11.5px;color:var(--text-3)}
+.sug-pts{text-align:center;flex-shrink:0}
+.sug-pts b{display:block;font-size:18px;font-weight:700;line-height:1}
+.sug-pts span{font-size:9.5px;color:var(--text-3);text-transform:uppercase;letter-spacing:.05em}
+.sug-why{font-size:12.5px;color:var(--text-2);line-height:1.45}
+.sug-meta{font-size:11.5px;color:var(--text-3);line-height:1.45}
+.sug-meta b{color:var(--text-2);font-weight:600}
+.sug-links{display:flex;gap:6px;flex-wrap:wrap}
+.sug-links a{font-size:11.5px;font-weight:600;color:var(--text-2);text-decoration:none;padding:2px 8px;border:1px solid var(--border);border-radius:999px}
+.sug-links a:hover{border-color:var(--gold)}
+.sug-act{display:flex;gap:6px;margin-top:auto;padding-top:4px}
+.sug-state{font-size:12px;font-weight:700;display:flex;align-items:center;gap:5px}
+.sug-state.ok{color:var(--green)}.sug-state.no{color:var(--text-3)}
 .emp-seg-section{margin-bottom:22px}
 .emp-seg-header{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-weight:700;font-size:14px}
 .emp-seg-header .sw{width:10px;height:10px;border-radius:3px}
@@ -518,6 +539,7 @@ a{color:var(--blue)}
         <button class="side-item" id="nav-dashboard" data-view="dashboard" type="button" style="display:none" title="Dashboard"><svg class="ico" data-i="dashboard"></svg><span class="lbl">Dashboard</span></button>
         <button class="side-item" id="nav-empresas" data-view="empresas" type="button" title="Empresas"><svg class="ico" data-i="building"></svg><span class="lbl">Empresas</span></button>
         <button class="side-item" id="nav-meudia" data-view="meudia" type="button" title="Meu dia"><svg class="ico" data-i="sun"></svg><span class="lbl">Meu dia</span></button>
+        <button class="side-item" id="nav-sugestoes" data-view="sugestoes" type="button" style="display:none" title="Sugestões da semana"><svg class="ico" data-i="sparkles"></svg><span class="lbl">Sugestões da semana</span><span class="cnt" id="nav-sug-cnt"></span></button>
         <button class="side-item" id="nav-modelos" data-view="modelos" type="button" title="Modelos de mensagem"><svg class="ico" data-i="template"></svg><span class="lbl">Modelos de mensagem</span></button>
         <button class="side-item active" id="nav-pipeline" data-view="pipeline" type="button" title="Pipeline"><svg class="ico" data-i="kanban"></svg><span class="lbl">Pipeline</span></button>
         <button class="side-item" id="nav-relatorios" data-view="relatorios" type="button" title="Relatórios"><svg class="ico" data-i="reports"></svg><span class="lbl">Relatórios</span></button>
@@ -611,6 +633,7 @@ a{color:var(--blue)}
     </div>
 
     <div id="view-dashboard" style="display:none"><div id="dash-content"></div></div>
+    <div id="view-sugestoes" style="display:none"><div id="sug-content"></div></div>
     <div id="view-relatorios" style="display:none"><div id="rep-content"></div></div>
     <div id="view-modelos" style="display:none"><div id="tpl-content"></div></div>
   </main>
@@ -1502,7 +1525,7 @@ async function changeStatus(lead,status,extra={}){
   if(drawerIsOpen()&&_currentDrawerId===lead.id)openDrawer(lead.id,_drawerTab);
   return true;
 }
-function renderPipeline(){renderStats();renderSidebarFilters();renderFilterBar();renderKanban();renderNoActionAlert();updateFollowupBadge();}
+function renderPipeline(){renderStats();renderSidebarFilters();renderFilterBar();renderKanban();renderNoActionAlert();updateFollowupBadge();updateSugBadge();}
 // render() = redesenha a página atual (qualquer view), não só o pipeline.
 function render(){refreshView();}
 
@@ -2241,17 +2264,18 @@ async function deleteLead(){
 
 // ── NAVEGAÇÃO ENTRE PÁGINAS ───────────────────────────────────────────────
 let curView="pipeline";
-const VIEW_TITLES={pipeline:"Pipeline",empresas:"Empresas",meudia:"Meu dia",dashboard:"Dashboard da equipe",relatorios:"Relatórios",modelos:"Modelos de mensagem"};
+const VIEW_TITLES={pipeline:"Pipeline",empresas:"Empresas",meudia:"Meu dia",sugestoes:"Sugestões da semana",dashboard:"Dashboard da equipe",relatorios:"Relatórios",modelos:"Modelos de mensagem"};
 const VIEW_SUBS={
   empresas:"Todas as empresas no radar, por segmento",
   meudia:"O pipeline serve pra enxergar; o Meu dia serve pra trabalhar",
+  sugestoes:"Empresas novas para prospectar: revise, ache o contato e aceite ou recuse",
   dashboard:"Consolidado da equipe — atualiza sozinho",
   relatorios:"Funil, valores, tempo por etapa, motivos de perda e ritmo de contatos",
   modelos:"Mensagens prontas da equipe, com {nome}, {empresa}, {cargo} e {meu_nome}",
 };
 function showView(v){
   curView=v;
-  ["pipeline","empresas","meudia","dashboard","relatorios","modelos"].forEach(x=>{document.getElementById("view-"+x).style.display=x===v?"block":"none";});
+  ["pipeline","empresas","meudia","sugestoes","dashboard","relatorios","modelos"].forEach(x=>{document.getElementById("view-"+x).style.display=x===v?"block":"none";});
   document.getElementById("page-title").textContent=VIEW_TITLES[v]||"";
   document.getElementById("page-sub").innerHTML=v==="pipeline"
     ?`<b id="ps-total">—</b> leads · <b id="ps-empresas">—</b> empresas · <b id="ps-pendentes">—</b> ações pendentes`
@@ -2262,9 +2286,10 @@ function showView(v){
 function refreshView(){
   if(curView==="pipeline")renderPipeline();
   else{
-    renderSidebarFilters();updateFollowupBadge();
+    renderSidebarFilters();updateFollowupBadge();updateSugBadge();
     if(curView==="empresas")renderEmpresas();
     else if(curView==="meudia")renderMeuDia();
+    else if(curView==="sugestoes")renderSugestoes();
     else if(curView==="dashboard")renderDashboard();
     else if(curView==="relatorios")renderRelatorios();
     else if(curView==="modelos")renderModelos();
@@ -2338,6 +2363,183 @@ function renderMeuDia(){
     meuDiaSection("Sem próxima ação","circle",base.filter(hasNoAction),"")+
     meuDiaSection("Minhas empresas","briefcase",minhas,"");
   document.getElementById("md-content").innerHTML=html||`<div class="empty">${ic("checkCircle")}<b>${_meuDiaScope==="minha"?"Nada na sua fila agora":"Nada pendente agora"}</b>Bom trabalho.</div>`;
+}
+
+// ── SUGESTÕES DA SEMANA (área do vendedor) ───────────────────────────────
+// Toda segunda-feira uma rotina do Claude grava sugestoes/semana.json neste repositório com
+// empresas novas. Aqui o CRM ranqueia (pontuação por regras, como a do lead), tira o que já
+// está no CRM ou já foi recusado e mostra 20, espalhadas por segmento. Nada entra no pipeline
+// até o vendedor aceitar. As recusas ficam no perfil do vendedor (user_metadata.sug_dec).
+const SELLERS=["gaby"];                       // quem vê e decide as sugestões
+const SUG_TOTAL=20, SUG_MAX_SUB=2, SUG_MAX_SEG=5;
+const canSeeSugestoes=()=>SELLERS.includes(CURRENT_USER_ID)||CURRENT_USER_ID===ADMIN_USER_ID;
+const canDecideSugestoes=()=>SELLERS.includes(CURRENT_USER_ID);
+let SUG=null, SUG_ERR="";
+const sugTag=sem=>`#sugestao-semana:${sem}`;
+async function loadSugestoes(){
+  if(!canSeeSugestoes())return;
+  try{
+    const r=await fetch("sugestoes/semana.json?v="+Date.now(),{cache:"no-store"});
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    SUG=await r.json();SUG_ERR="";
+  }catch(e){SUG=null;SUG_ERR="Não consegui carregar a lista desta semana ("+(e.message||e)+").";}
+  updateSugBadge();
+  if(curView==="sugestoes")renderSugestoes();
+}
+const sugDecisions=()=>MY_PROFILE.sug_dec||{};
+// Pontuação 0–100, transparente: o "por quê" aparece no card.
+function sugScore(c,segCount){
+  let s=20;const why=[];
+  if(c.prova==="forte"){s+=25;why.push("segmento com clientes fortes da E+");}
+  else if(c.prova==="media"){s+=15;why.push("segmento com clientes da E+");}
+  else s+=5;
+  if(c.canal==="forte"){s+=25;why.push("grande rede/força de vendas para premiar");}
+  else{s+=15;why.push("equipe de vendas para premiar");}
+  const n=segCount[c.seg]||0;
+  if(n<25){s+=15;why.push(`segmento pouco explorado no CRM (${n} leads)`);}
+  else if(n<100){s+=8;why.push(`segmento com espaço no CRM (${n} leads)`);}
+  if(/\/(RJ|SP)\b/.test(c.cidade||"")){s+=10;why.push("RJ/SP");}else s+=5;
+  if(c.gatilho){s+=5;why.push("gatilho recente");}
+  return{score:Math.min(100,s),why};
+}
+// Monta a lista da semana: tira o que já está no CRM (exceto o que veio desta própria lista),
+// tira recusas de semanas anteriores, ranqueia e espalha por segmento.
+function sugList(){
+  if(!SUG?.empresas)return[];
+  const sem=SUG.semana, dec=sugDecisions();
+  const segCount={};LEADS.forEach(l=>{const g=segOf(l);segCount[g]=(segCount[g]||0)+1;});
+  const byEmp=new Map(LEADS.map(l=>[normEmp(l.empresa),l]));
+  const items=[];
+  SUG.empresas.forEach(c=>{
+    const k=normEmp(c.empresa);
+    const lead=byEmp.get(k);
+    const d=dec[k];
+    let state="pendente";
+    if(lead){
+      if((lead.obs||"").includes(sugTag(sem)))state="aceita";else return;   // já estava no CRM
+    }else if(d?.d==="r"){
+      if(d.s===sem)state="recusada";else return;                              // recusada antes
+    }
+    items.push({...c,key:k,lead,dec:d,state,...sugScore(c,segCount)});
+  });
+  items.sort((a,b)=>b.score-a.score||a.empresa.localeCompare(b.empresa,"pt-BR"));
+  const pick=[],perSub={},perSeg={};
+  const take=(cap)=>items.forEach(c=>{
+    if(pick.length>=SUG_TOTAL||pick.includes(c))return;
+    const sub=c.sub||c.seg;
+    if(cap&&((perSub[sub]||0)>=SUG_MAX_SUB||(perSeg[c.seg]||0)>=SUG_MAX_SEG))return;
+    pick.push(c);perSub[sub]=(perSub[sub]||0)+1;perSeg[c.seg]=(perSeg[c.seg]||0)+1;
+  });
+  take(true);take(false);   // se faltar, completa sem o limite por segmento
+  return pick.sort((a,b)=>b.score-a.score||a.empresa.localeCompare(b.empresa,"pt-BR"));
+}
+function updateSugBadge(){
+  const el=document.getElementById("nav-sug-cnt");if(!el)return;
+  const n=canDecideSugestoes()?sugList().filter(c=>c.state==="pendente").length:0;
+  el.textContent=n||"";
+}
+function sugCard(c){
+  const q=encodeURIComponent(c.empresa.replace(/\s*\(.*?\)\s*/g," ").trim());
+  const site=c.site?(/^https?:/.test(c.site)?c.site:"https://"+c.site):"";
+  const links=[
+    site&&`<a href="${escH(site)}" target="_blank" rel="noopener">Site</a>`,
+    `<a href="https://www.linkedin.com/search/results/companies/?keywords=${q}" target="_blank" rel="noopener">LinkedIn da empresa</a>`,
+    `<a href="https://www.linkedin.com/search/results/people/?keywords=${q}" target="_blank" rel="noopener">Pessoas no LinkedIn</a>`,
+    `<a href="https://www.google.com/search?q=${q}+telefone+escrit%C3%B3rio" target="_blank" rel="noopener">Telefone</a>`,
+  ].filter(Boolean).join("");
+  const decide=canDecideSugestoes();
+  const act=c.state==="aceita"
+    ?`<div class="sug-state ok">${ic("checkCircle","sm")} Aceita — está no pipeline</div>${c.lead?`<button class="btn sm" type="button" style="margin-left:auto" onclick="openDrawer(${c.lead.id})">Abrir lead</button>`:""}`
+    :c.state==="recusada"
+    ?`<div class="sug-state no">${ic("xCircle","sm")} Recusada${c.dec?.m?` · ${escH(c.dec.m)}`:""}</div>${decide?`<button class="btn sm" type="button" style="margin-left:auto" onclick="sugDesfazer('${escH(c.key)}')">Desfazer</button>`:""}`
+    :decide
+    ?`<button class="btn sm primary" type="button" onclick="sugAceitar('${escH(c.key)}')">${ic("check","sm")} Aceitar</button><button class="btn sm" type="button" onclick="sugRecusar('${escH(c.key)}')">${ic("x","sm")} Recusar</button>`
+    :`<div class="sug-state no">Aguardando a decisão da vendedora</div>`;
+  return`<div class="sug-card ${c.state!=="pendente"?"done":""}" style="--sw:${segColor(c.seg)}">
+    <div class="sug-top"><div class="nm">${escH(c.empresa)}<small>${escH(c.cidade||"")}</small></div>
+      <div class="sug-pts" title="${escH("Pontuação de fit (0–100): "+c.why.join(" · "))}"><b>${c.score}</b><span>pontos</span></div></div>
+    <div style="display:flex;gap:5px;flex-wrap:wrap"><span class="chip"><span class="sw" style="width:8px;height:8px;border-radius:2px;background:${segColor(c.seg)}"></span>${escH(c.seg)}</span>${c.sub?`<span class="chip">${escH(c.sub)}</span>`:""}</div>
+    <div class="sug-why">${escH(c.porque||"")}</div>
+    <div class="sug-meta"><b>Quem premiar:</b> ${escH(c.canal_desc||"")}${c.parecidos?`<br><b>Clientes parecidos:</b> ${escH(c.parecidos)}`:""}${c.gatilho?`<br><b>Gatilho:</b> ${escH(c.gatilho)}`:""}<br><b>Quem procurar:</b> ${escH(c.quem||"")}</div>
+    <div class="sug-links">${links}</div>
+    <div class="sug-act">${act}</div>
+  </div>`;
+}
+function renderSugestoes(){
+  const box=document.getElementById("sug-content");if(!box)return;
+  if(!SUG){box.innerHTML=`<div class="empty">${ic("sparkles")}<b>${SUG_ERR?"Lista indisponível":"Carregando sugestões…"}</b>${escH(SUG_ERR)}</div>`;return;}
+  const list=sugList();
+  const pend=list.filter(c=>c.state==="pendente").length, ac=list.filter(c=>c.state==="aceita").length, rc=list.filter(c=>c.state==="recusada").length;
+  const segs=new Set(list.map(c=>c.seg)).size;
+  const old=daysDiff(SUG.semana)!==null&&daysDiff(SUG.semana)<-7;
+  box.innerHTML=`<div class="sug-head"><div class="txt"><b>Semana de ${escH(fmtDate(SUG.semana))}</b> · ${list.length} empresas em ${segs} segmentos · ${pend} para revisar, ${ac} aceitas, ${rc} recusadas.<br>
+    Para cada empresa: confira o site, ache uma pessoa-chave no LinkedIn, confirme o fit e aceite (ela entra no seu pipeline com o contato) ou recuse com o motivo. Nenhuma sugestão vai para o pipeline sem você aceitar. A lista é renovada toda segunda-feira.
+    ${old?`<br><span style="color:var(--red)">Esta lista tem mais de uma semana: a renovação de segunda ainda não chegou.</span>`:""}</div></div>
+    ${list.length?`<div class="sug-grid">${list.map(sugCard).join("")}</div>`:`<div class="empty">${ic("checkCircle")}<b>Nada novo esta semana</b>Todas as sugestões já estão no CRM ou foram recusadas.</div>`}`;
+  updateSugBadge();
+}
+const fmtDate=iso=>{const[y,m,d]=String(iso||"").slice(0,10).split("-");return d?`${d}/${m}/${y}`:iso;};
+async function sugSaveDecision(key,val){
+  const map={...sugDecisions()};
+  if(val===null)delete map[key];else map[key]=val;
+  const{data,error}=await withTimeout(sb.auth.updateUser({data:{sug_dec:map}}));
+  if(error){toast("Erro ao salvar a decisão: "+error.message,"error");return false;}
+  MY_PROFILE=data?.user?.user_metadata||{...MY_PROFILE,sug_dec:map};
+  return true;
+}
+const sugFind=key=>(SUG?.empresas||[]).find(c=>normEmp(c.empresa)===key);
+async function sugAceitar(key){
+  const c=sugFind(key);if(!c)return;
+  if(LEADS.some(l=>normEmp(l.empresa)===key)){toast(`"${c.empresa}" já está no CRM.`,"error");refreshView();return;}
+  const res=await openModal({title:`Aceitar ${c.empresa}`,icon:"check",html:`
+    <div class="muted" style="font-size:12.5px;margin-bottom:12px">Coloque a pessoa-chave que você encontrou. A empresa entra no seu pipeline: em Engajar se tiver e-mail, ou em Qualificar para validar o e-mail.</div>
+    <div class="form-grid">
+      <label class="field">Nome do contato *<input id="sa-nome" placeholder="Ex: Ana Souza"></label>
+      <label class="field">Cargo *<input id="sa-cargo" placeholder="Ex: Gerente de Trade Marketing"></label>
+      <label class="field">LinkedIn da pessoa<input id="sa-li" placeholder="https://www.linkedin.com/in/..."></label>
+      <label class="field">E-mail<input id="sa-email" type="email" placeholder="nome@empresa.com.br"></label>
+      <label class="field">Telefone do escritório<input id="sa-tel" placeholder="(21) 3333-4444"></label>
+      <label class="field">Fit com a E+ Wallet<select id="sa-fit"><option>Alto</option><option selected>Médio</option><option>Baixo</option></select></label>
+      <label class="field full" style="grid-column:1/-1">Observação<textarea id="sa-obs" rows="2" placeholder="O que você viu que confirma o fit?"></textarea></label>
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:12.5px"><input type="checkbox" id="sa-ok"> Confirmei que a empresa tem fit e que a pessoa é um bom contato</label>`,
+    buttons:[{label:"Cancelar",value:null},{label:"Aceitar e levar ao pipeline",cls:"primary",icon:"check",value:ov=>{
+      const g=id=>ov.querySelector("#"+id).value.trim();
+      const bad=[];["sa-nome","sa-cargo"].forEach(id=>{const el=ov.querySelector("#"+id);el.classList.toggle("err",!el.value.trim());if(!el.value.trim())bad.push(id);});
+      if(bad.length){toast("Preencha o nome e o cargo do contato.","error");return undefined;}
+      if(!ov.querySelector("#sa-ok").checked){toast("Marque a confirmação de fit.","error");return undefined;}
+      const li=g("sa-li");if(li&&!safeLinkedin(li)){toast("O link do LinkedIn precisa ser de linkedin.com.","error");return undefined;}
+      return{nome:g("sa-nome"),cargo:g("sa-cargo"),li,email:g("sa-email"),tel:g("sa-tel"),fit:g("sa-fit"),obs:g("sa-obs")};}}]});
+  if(!res)return;
+  const sc=sugScore(c,{});
+  const lead={
+    nome:res.nome,empresa:c.empresa,cargo:res.cargo,email:res.email||"—",tel:"",tel_empresa:res.tel||null,
+    canal:res.email?"Email":"LinkedIn",seg:c.seg,status:res.email?"email-preparado":"apollo-pendente",
+    pc:null,ua:today(),pa:today(),pd:"Primeiro contato",val:false,
+    obs:[res.obs,`Sugestão da semana ${fmtDate(SUG.semana)}: ${c.porque||""}`,sugTag(SUG.semana)].filter(Boolean).join("\n"),
+    owner_user_id:CURRENT_USER_ID,updated_by:CURRENT_USER_ID,
+    fit:`${res.fit} — ${c.canal_desc||""}`,gatilho:c.gatilho||null,hipotese:c.porque||null,
+  };
+  if(res.li)lead.linkedin=safeLinkedin(res.li);
+  const{data,error}=await sbWrite(p=>sb.from('leads').insert(p).select().single(),lead);
+  if(error){toast("Erro ao criar o lead: "+error.message,"error");return;}
+  LEADS.push(data);
+  await sugSaveDecision(key,{d:"a",s:SUG.semana,em:today()});
+  toast(`"${c.empresa}" entrou no seu pipeline`,"ok");
+  refreshView();updateSugBadge();
+}
+const SUG_MOTIVOS=["Sem fit com a E+ Wallet","Não achei um contato bom","Empresa pequena demais","Empresa grande/burocrática demais","Já conheço / já foi abordada","Outro"];
+async function sugRecusar(key){
+  const c=sugFind(key);if(!c)return;
+  const res=await openModal({title:`Recusar ${c.empresa}`,icon:"xCircle",size:"sm",html:`
+    <label class="field">Motivo<select id="sr-m">${SUG_MOTIVOS.map(m=>`<option>${escH(m)}</option>`).join("")}</select></label>
+    <label class="field" style="margin-top:10px">Comentário (opcional)<input id="sr-c" placeholder="Ajuda a melhorar as próximas sugestões"></label>`,
+    buttons:[{label:"Cancelar",value:null},{label:"Recusar",cls:"danger",value:ov=>({m:ov.querySelector("#sr-m").value,c:ov.querySelector("#sr-c").value.trim()})}]});
+  if(!res)return;
+  if(await sugSaveDecision(key,{d:"r",s:SUG.semana,em:today(),m:res.m,...(res.c?{c:res.c}:{})})){toast(`"${c.empresa}" recusada`,"ok");refreshView();updateSugBadge();}
+}
+async function sugDesfazer(key){
+  if(await sugSaveDecision(key,null)){refreshView();updateSugBadge();}
 }
 
 // ── DASHBOARD (admin) ─────────────────────────────────────────────────────
@@ -2760,6 +2962,7 @@ async function boot(){
   MY_PROFILE=session.user?.user_metadata||{};
   document.getElementById('side-user').textContent=teamName(CURRENT_USER_ID);
   if(CURRENT_USER_ID===ADMIN_USER_ID)document.getElementById('nav-dashboard').style.display='flex';
+  if(canSeeSugestoes())document.getElementById('nav-sugestoes').style.display='flex';
   showApp();renderSkeleton();
   const backoffs=[0,2000,5000,10000];
   for(let i=0;i<backoffs.length;i++){
@@ -2768,6 +2971,7 @@ async function boot(){
       await fetchAllData();
       render();
       subscribeRealtime();
+      loadSugestoes();
       const n=myDue().length;
       if(n)toast(`Você tem ${n} follow-up${n>1?"s":""} para hoje — veja no sino.`,"info",6000);
       checkFollowupNotifs();
